@@ -64,9 +64,10 @@ jobs:
       - run: shellcheck unix/*.sh
       - run: unix/test.sh real
 
-  # (a release does not wait for it: at times there is no Mac free for an hour)
+  # (a release does not wait for it: at times there is no Mac free for an hour, and those with
+  # Intel are free more often)
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
