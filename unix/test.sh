@@ -49,6 +49,6 @@ if [ "${1:-}" = real ]; then
   check "the newest version installs itself" $code 0
   if [ -n "$mac" ]; then at="$work/real/Wusel Engine.app/Contents/MacOS"; else at=$work/real; fi
   ls -la "$at"
-  check "and the program is there" "$(ls "$at" | grep -c '^wusel-engine')" 1
+  check "and the program is there" "$([ -x "$at/wusel-engine" ] && echo yes)" yes
 fi
 exit $bad
