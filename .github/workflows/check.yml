@@ -56,22 +56,25 @@ jobs:
         uses: actions/upload-artifact@v7
         with: { name: pictures, path: pictures, retention-days: 7 }
 
-  unix:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  linux:
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - if: runner.os == 'Linux'
-        run: shellcheck unix/*.sh
+      - run: shellcheck unix/*.sh
+      - run: unix/test.sh real
+
+  # (a release does not wait for it: at times there is no Mac free for an hour)
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
       - run: unix/test.sh real
 
   release:
     if: github.ref_type == 'tag'
-    needs: [windows, unix]
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
