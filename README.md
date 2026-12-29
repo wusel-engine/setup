@@ -10,7 +10,7 @@ check it and install it. **These addresses never change**, and what they lead to
 | Android | [Wusel-Engine-Android.apk](https://github.com/wusel-engine/wusel-engine/releases/latest/download/Wusel-Engine-Android.apk) is the app itself, always the newest |
 
 No administrator is needed. The engine plays with the files of your own original games; it brings none.
-All packages, also those that need no installation: [wusel.warpzone.gg/get](https://wusel.warpzone.gg/get).
+All packages, also those that need no installation: [wusel.warpzone.gg/download](https://wusel.warpzone.gg/download).
 
 ## What they do
 
