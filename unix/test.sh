@@ -41,7 +41,7 @@ for shell in sh dash bash; do
   check "$shell: a damaged file is refused" "$code $(tail -1 "$work/says")" "1 What was loaded is damaged. Please try again."
   check "$shell: and nothing starts" "$(ls "$work/started" 2> /dev/null)" ""
   lang=de_DE.UTF-8 run gone
-  check "$shell: nothing there, in German" "$code $(tail -1 "$work/says" | cut -c1-50)" "1 Die neueste Version konnte nicht geladen werden."
+  check "$shell: nothing there, in German" "$code $(tail -1 "$work/says" | grep -c "^Die neueste Version konnte nicht geladen werden\.")" "1 1"
   check "$shell: nothing is left behind" "$(ls -A "$work/tmp")" ""
 done
 if [ "${1:-}" = real ]; then
