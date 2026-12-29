@@ -92,7 +92,9 @@ jobs:
           if [ "$(of "built/$exe")" = "$want" ]; then
             cp "built/$exe" out/
           else
-            gh release download --pattern "$exe" --dir last
+            # (the first release takes the one that the engine's releases had until then)
+            gh release download --pattern "$exe" --dir last ||
+              curl -fsSL --create-dirs -o "last/$exe" "https://raw.githubusercontent.com/wusel-engine/wusel-engine/online-setup-1/$exe"
             [ "$(of "last/$exe")" = "$want" ] || { echo "::error::neither what was built nor what the last release has is the file in SHA256SUMS"; exit 1; }
             cp "last/$exe" out/
           fi
