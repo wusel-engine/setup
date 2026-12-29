@@ -1,0 +1,104 @@
+name: Setup
+
+# Tries the online setup on all systems; a tag with a number also makes the release of that number.
+on:
+  push:
+    branches: ['**']
+    tags: ['[0-9]+']
+  pull_request:
+  schedule:
+    # (does the newest release still fit?)
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run: { shell: bash }
+    env:
+      CARGO_TERM_COLOR: never
+      # (no libraries of Visual C++ to install; the same tools give the same file; its libraries come
+      # only from Windows' own folder, whatever lies beside it among the downloads)
+      RUSTFLAGS: -C target-feature=+crt-static -C link-arg=/Brepro -C link-arg=/DEPENDENTLOADFLAG:0x800
+    steps:
+      - uses: actions/checkout@v7
+      # (this very version, so that the same file can be built again)
+      - uses: dtolnay/rust-toolchain@1.99.1
+      - name: Test
+        run: cd windows && cargo test --release --locked
+      - name: Build it twice
+        run: |
+          mkdir -p "$RUNNER_TEMP/elsewhere" out
+          cp -r windows "$RUNNER_TEMP/elsewhere/"
+          build() (cd "$1/windows" && CARGO_TARGET_DIR="$1/made" cargo build --release --locked)
+          build "$PWD"
+          build "$RUNNER_TEMP/elsewhere"
+          f=made/release/wusel-online-setup.exe
+          sha256sum "$f" "$RUNNER_TEMP/elsewhere/$f"
+          cmp "$f" "$RUNNER_TEMP/elsewhere/$f"
+          cp "$f" out/Wusel-Engine-Online-Setup.exe
+          size=$(stat -c %s "$f")
+          [ "$size" -lt 1000000 ] || { echo "::error::it has grown to $size bytes"; exit 1; }
+          linker=$(ls -d "/c/Program Files/Microsoft Visual Studio/2022/"*/VC/Tools/MSVC/* | tail -1)
+          { rustc --version; echo "Visual C++ ${linker##*/}"; echo "$size bytes"; sha256sum < "$f"; } | tee out/how.txt
+          { echo '```'; cat out/how.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: out }
+      - name: It loads, checks and starts
+        shell: pwsh
+        run: windows/test.ps1 out/Wusel-Engine-Online-Setup.exe pictures
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: pictures, path: pictures, retention-days: 7 }
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: shellcheck unix/*.sh
+      - run: unix/test.sh real
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, unix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: windows, path: built }
+      - name: The files that SHA256SUMS names
+        run: |
+          mkdir out && cp unix/Wusel-Engine-Online-Setup.sh out/
+          exe=Wusel-Engine-Online-Setup.exe
+          want=$(sed -n "s/^\([0-9a-f]\{64\}\)  $exe\$/\1/p" SHA256SUMS)
+          of() { sha256sum < "$1" | cut -d' ' -f1; }
+          # (built now, or the one that the last release has: with newer tools of the runner the same
+          # source gives another file, and the known one has the better name)
+          if [ "$(of "built/$exe")" = "$want" ]; then
+            cp "built/$exe" out/
+          else
+            gh release download --pattern "$exe" --dir last
+            [ "$(of "last/$exe")" = "$want" ] || { echo "::error::neither what was built nor what the last release has is the file in SHA256SUMS"; exit 1; }
+            cp "last/$exe" out/
+          fi
+          # (always the same ZIP, too)
+          touch -d 2026-01-01T00:00:00Z "out/$exe"
+          (cd out && TZ=UTC zip -qX "${exe%.exe}.zip" "$exe" && sha256sum Wusel-Engine-* | tee SHA256SUMS)
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Online setup $GITHUB_REF_NAME" out/* \
+            --notes "Fetches the newest version of the [Wusel Engine](https://github.com/wusel-engine/wusel-engine), checks it and installs it. The addresses in the [README](https://github.com/$GITHUB_REPOSITORY#readme) always lead to the newest release of this setup."
